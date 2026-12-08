@@ -132,6 +132,8 @@ The following parameters are supported.
 - RV_ALT_M=${FEEDER_ALT_M:-0}
 ```
 
+The contributor name accepts letters, numbers, spaces, `@`, `_`, `.`, and `-` (the character set `[a-zA-Z0-9@_. -]`). The contributor email, coordinates, altitude, station label, and station UID accept letters, numbers, `@`, `_`, `.`, and `-` (`[a-zA-Z0-9@_.-]`). Any unsupported character in these values is replaced with `_` before use, and the container logs a warning naming the affected variable. For example, an accented character in a contributor name is replaced with `_` rather than preventing the container from starting.
+
 ### Optional parameters
 
 ```yaml
@@ -139,7 +141,7 @@ The following parameters are supported.
       # Only fill this in if auto-detection of the nearest airport fails.
       - RV_STATION_LABEL=${RV_STATION_LABEL:-}
 
-      # ── UID station (optionnel) ───────────────────────────
+      # ── UID station (optional) ───────────────────────────
       # UID is auto-generated from your CPU serial number or Mac Address.
       # Only add a random UID (for example, from `cat /proc/sys/kernel/random/uuid`)
       # when auto-generation fails!

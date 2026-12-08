@@ -22,6 +22,7 @@ import uuid
 import urllib.request
 import urllib.error
 import urllib.parse
+import re
 import threading
 import subprocess
 import time
@@ -32,9 +33,33 @@ UID_FILE        = '/data/station_uid.txt'
 STATION_ID_FILE = '/data/station_id.txt'
 CONFIG_FILE     = '/opt/feeder_rv/config.json'
 UA              = 'Mozilla/5.0 (compatible; RadarVirtuel-feeder/2.0)'
+SAFE_ENV_PATTERN = re.compile(r'[a-zA-Z0-9@_.-]*\Z')
+SAFE_CONTRIB_NAME_PATTERN = re.compile(r'[a-zA-Z0-9@_. -]*\Z')
+ENV_VARS_TO_VALIDATE = (
+    'RV_CONTRIB_NAME', 'RV_CONTRIB_EMAIL',
+    'RV_LAT', 'RV_LON', 'RV_ALT', 'RV_ALT_M',
+    'LAT', 'LON', 'ALT_M', 'ALT',
+    'RV_STATION_LABEL', 'RV_STATION_UID',
+)
 
 def log(msg):
     print(f"[RV] {msg}", flush=True)
+
+def sanitize_environment():
+    changed_vars = []
+    for name in ENV_VARS_TO_VALIDATE:
+        if name not in os.environ:
+            continue
+
+        pattern = SAFE_CONTRIB_NAME_PATTERN if name == 'RV_CONTRIB_NAME' else SAFE_ENV_PATTERN
+        value = os.environ[name]
+        sanitized = ''.join(character if pattern.fullmatch(character) else '_' for character in value)
+        if sanitized != value:
+            os.environ[name] = sanitized
+            changed_vars.append(name)
+
+    if changed_vars:
+        log(f"WARNING: replaced unsupported characters with '_' in environment variable(s): {', '.join(changed_vars)}")
 
 def get_container_version():
     try:
@@ -120,7 +145,7 @@ def save_station_id(station_id):
 def get_coords():
     lat = os.environ.get('RV_LAT', '').strip() or os.environ.get('LAT', '').strip()
     lon = os.environ.get('RV_LON', '').strip() or os.environ.get('LON', '').strip()
-    alt = os.environ.get('RV_ALT_M', '').strip() or os.environ.get('ALT_M', '').strip() or os.environ.get('ALT', '0').strip()
+    alt = os.environ.get('RV_ALT_M', '').strip() or os.environ.get('RV_ALT', '').strip() or os.environ.get('ALT_M', '').strip() or os.environ.get('ALT', '0').strip()
     if not lat or not lon:
         try:
             with open('/etc/default/mlat-client') as f:
@@ -302,6 +327,8 @@ def launch_feeder():
 
 # ── Main ──────────────────────────────────────────────────────
 def main():
+    sanitize_environment()
+
     log("=" * 50)
     log(f"RadarVirtuel Docker Feeder v2 | build {get_container_version()}")
     log("=" * 50)
