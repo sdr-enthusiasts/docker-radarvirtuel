@@ -65,7 +65,7 @@ for _handler in logging.getLogger().handlers:
 class HealthStatusHandler(logging.Handler):
     """Maintain /tmp/healthstatus with last INFO/WARNING/ERROR and rolling counts."""
 
-    WINDOW_SECONDS = 600
+    WINDOW_SECONDS = 900
 
     def __init__(self, path='/tmp/healthstatus'):
         super().__init__()
@@ -217,9 +217,12 @@ def feed_radarvirtuel(data, rv_url, rv_uid, session):
         )
         if r.status_code == 200:
             resp = r.json()
-            accepted = resp.get('accepted', 0)
-            logger.info(f"[RV] OK — {accepted} aircraft accepted")
-            return True
+            accepted = int(resp.get('accepted', 0) or 0)
+            if accepted > 0:
+                logger.info(f"[RV] OK — {accepted} aircraft accepted")
+                return True
+            logger.warning("[RV] No aircraft accepted")
+            return False
         else:
             logger.warning(f"[RV] HTTP {r.status_code}")
             return False
@@ -234,6 +237,8 @@ def feed_radarvirtuel(data, rv_url, rv_uid, session):
         return False
 
 # ── Main loop ─────────────────────────────────────────────────────────────
+MAX_INTERVAL_S = 60
+
 def main():
     cfg = load_config()
     rv  = cfg.get('radarvirtuel', {})
@@ -241,7 +246,7 @@ def main():
     rv_url     = rv.get('url', 'https://radarvirtuel.com/api/feed')
     rv_uid     = rv.get('station_uid', '')
     rv_enabled = rv.get('enabled', True)
-    interval   = rv.get('interval_s', 5)  # secondes entre chaque envoi
+    interval   = min(max(1, int(rv.get('interval_s', 5))), MAX_INTERVAL_S)
 
     if not rv_enabled:
         logger.info("[RV] Feeder disabled in config.json (radarvirtuel.enabled=false)")
@@ -270,6 +275,7 @@ def main():
 
     errors_consecutive = 0
     total_sent = 0
+    current_interval = interval
 
     while True:
         t0 = time.time()
@@ -291,15 +297,17 @@ def main():
         ok = feed_radarvirtuel(data, rv_url, rv_uid, session)
         if ok:
             errors_consecutive = 0
+            current_interval = interval
             total_sent += 1
             if total_sent % 60 == 0:
                 logger.info(f"[STATS] {total_sent} sent successfully — {nb_ac} visible aircraft")
         else:
             errors_consecutive += 1
+            current_interval = min(current_interval * 2, MAX_INTERVAL_S)
 
         # Attendre le reste de l'intervalle
         elapsed = time.time() - t0
-        sleep_t = max(0, interval - elapsed)
+        sleep_t = max(0, current_interval - elapsed)
         time.sleep(sleep_t)
 
 if __name__ == '__main__':
