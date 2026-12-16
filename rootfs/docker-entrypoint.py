@@ -89,8 +89,8 @@ def api_post(url, payload_dict, uid):
 
 # ── Station UID ───────────────────────────────────────────────
 # Priority 1 : RV_STATION_UID env var
-# Priority 2 : CPU serial from host /proc/cpuinfo (mounted as /host/cpuinfo)
-# Priority 3 : persisted UUID in Docker volume /data/station_uid.txt
+# Priority 2 : persisted UUID in Docker volume /data/station_uid.txt
+# Priority 3 : CPU serial from host /proc/cpuinfo (mounted as /host/cpuinfo)
 # Priority 4 : generate new UUID and persist it
 def get_or_create_uid():
     def persist_uid(uid_value):
@@ -104,6 +104,13 @@ def get_or_create_uid():
         log(f"UID from environment: {env_uid}")
         log(f"UID saved to {UID_FILE}")
         return env_uid
+    os.makedirs('/data', exist_ok=True)
+    if os.path.exists(UID_FILE):
+        uid = open(UID_FILE).read().strip()
+        if uid and len(uid) >= 8:
+            persist_uid(uid)
+            log(f"UID loaded from {UID_FILE}: {uid}")
+            return uid
     try:
         with open('/host/cpuinfo') as f:
             for line in f:
@@ -116,13 +123,6 @@ def get_or_create_uid():
                         return serial
     except Exception:
         pass
-    os.makedirs('/data', exist_ok=True)
-    if os.path.exists(UID_FILE):
-        uid = open(UID_FILE).read().strip()
-        if uid and len(uid) >= 8:
-            persist_uid(uid)
-            log(f"UID loaded from {UID_FILE}: {uid}")
-            return uid
     uid = uuid.uuid4().hex
     persist_uid(uid)
     log(f"UID generated: {uid} → saved to {UID_FILE}")

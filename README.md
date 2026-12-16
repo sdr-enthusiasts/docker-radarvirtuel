@@ -142,9 +142,8 @@ The contributor name accepts letters, numbers, spaces, `@`, `_`, `.`, and `-` (t
       - RV_STATION_LABEL=${RV_STATION_LABEL:-}
 
       # ── UID station (optional) ───────────────────────────
-      # UID is auto-generated from your CPU serial number or Mac Address.
-      # Only add a random UID (for example, from `cat /proc/sys/kernel/random/uuid`)
-      # when auto-generation fails!
+      # UID priority: environment variable, saved UID in /data, then host CPU serial.
+      # A random UID is generated and saved only when those sources are unavailable.
       - RV_STATION_UID=${RV_STATION_UID:-}
 
       # ── aircraft.json source ──────────────────────────────
@@ -187,8 +186,8 @@ volumes:
   - "/etc/timezone:/etc/timezone:ro"
 ```
 
-- the `/data` volume is used to store your UID. Without this, there's a good change that your station ID will change whenever you restart the container, especially when you are on a machine that doesn't have a Serial Number in `/proc/cpuinfo` (which is the case for most x86 machines)
-- the `/proc/cpuinfo` volume mapping is to retrieve the CPU's serial number, if available. This is used to create a unique station ID
+- the `/data` volume stores your UID and is checked before the host CPU serial, preserving the same station ID across restarts
+- the `/proc/cpuinfo` volume mapping provides the CPU serial as a fallback when no valid UID is saved in `/data`
 - the `/etc/localtime` and `/etc/timezone` mappings are to ensure that the container uses the same time and timezone as the host machine
 
 ## MLAT results

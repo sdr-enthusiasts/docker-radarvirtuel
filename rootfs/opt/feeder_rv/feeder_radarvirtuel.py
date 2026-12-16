@@ -221,10 +221,12 @@ def feed_radarvirtuel(data, rv_url, rv_uid, session):
             if accepted > 0:
                 logger.info(f"[RV] OK — {accepted} aircraft accepted")
                 return True
-            logger.warning("[RV] No aircraft accepted")
+            detail = " ".join((r.text or "").split())[:500]
+            logger.error(f"[RV] Server accepted no aircraft (HTTP 200): {detail or 'no response detail'}")
             return False
         else:
-            logger.warning(f"[RV] HTTP {r.status_code}")
+            detail = " ".join((r.text or "").split())[:500]
+            logger.error(f"[RV] Server refused feed (HTTP {r.status_code}): {detail or 'no response detail'}")
             return False
     except requests.exceptions.ConnectionError:
         logger.warning("[RV] Connection failed (link?)")
